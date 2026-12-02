@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#c9a09a" />
+  <title>쇼핑몰 통합장부</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    :root {
+      --bg: #faf6f1; --bg-card: #fff; --bg-input: #fffdfb; --text: #4a3f35; --text-muted: #9c8b7a;
+      --primary: #c9a09a; --primary-dark: #b88b84; --accent: #f5ebe6; --border: #efe4dc;
+      --success: #7cbc9a; --danger: #e07a7a; --shadow: 0 4px 18px rgba(201,160,154,0.12); --radius: 16px;
+      --font: "Pretendard","Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body, #root { height: 100%; }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); line-height: 1.5; }
+    button, input, select { font-family: inherit; font-size: 14px; }
+    button { cursor: pointer; border: none; background: none; }
+    .app { min-height: 100%; display: flex; flex-direction: column; max-width: 1100px; margin: 0 auto; }
+    .header { padding: 14px 16px; background: var(--bg-card); border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 20; }
+    .header h1 { font-size: 17px; font-weight: 700; }
+    .main { flex: 1; padding: 16px; padding-bottom: 90px; overflow-y: auto; }
+    .tab-bar { position: fixed; bottom: 0; left: 0; right: 0; background: rgba(255,255,255,0.96); border-top: 1px solid var(--border); display: flex; justify-content: space-around; padding: 8px 0 calc(8px + env(safe-area-inset-bottom)); z-index: 30; max-width: 1100px; margin: 0 auto; }
+    .tab-btn { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 6px 2px; color: var(--text-muted); font-size: 10px; min-width: 0; }
+    .tab-btn.active { color: var(--primary-dark); font-weight: 600; }
+    .tab-btn .icon { font-size: 18px; }
+    .card { background: var(--bg-card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-bottom: 12px; border: 1px solid var(--border); }
+    .card-title { font-size: 15px; font-weight: 600; margin-bottom: 12px; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    @media (max-width: 500px) { .form-grid { grid-template-columns: 1fr; } }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; color: var(--text-muted); font-weight: 500; }
+    .field input, .field select { padding: 11px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-input); color: var(--text); outline: none; }
+    .btn { padding: 11px 18px; border-radius: 12px; font-weight: 600; font-size: 14px; }
+    .btn-primary { background: linear-gradient(135deg, #c9a09a, #b88b84); color: #fff; box-shadow: 0 4px 12px rgba(201,160,154,0.3); width: 100%; }
+    .btn-ghost { background: transparent; color: var(--text-muted); border: 1px solid var(--border); }
+    .btn-sm { padding: 7px 12px; font-size: 13px; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { color: var(--text-muted); font-weight: 500; font-size: 12px; }
+    .num { text-align: right; font-variant-numeric: tabular-nums; }
+    .stock-neg { color: var(--danger); font-weight: 600; }
+    .stock-ok { color: var(--success); }
+    .search-box { position: relative; margin-bottom: 12px; }
+    .search-box input { width: 100%; padding: 12px 14px 12px 40px; border: 1px solid var(--border); border-radius: 14px; background: var(--bg-input); }
+    .search-box::before { content: "🔍"; position: absolute; left: 14px; top: 50%; transform: translateY(-50%); }
+    .summary-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .summary-card { background: var(--bg-card); border-radius: 16px; padding: 14px; border: 1px solid var(--border); text-align: center; }
+    .summary-card .label { font-size: 12px; color: var(--text-muted); }
+    .summary-card .value { font-size: 17px; font-weight: 700; margin-top: 4px; }
+    .summary-card.profit .value { color: var(--success); }
+    .empty { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+    .flex { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .flex-between { display: flex; justify-content: space-between; align-items: center; }
+    .mt-8 { margin-top: 8px; } .mt-12 { margin-top: 12px; } .mb-8 { margin-bottom: 8px; }
+    .text-muted { color: var(--text-muted); } .text-sm { font-size: 13px; } .text-xs { font-size: 12px; }
+    .product-name { font-weight: 600; font-size: 15px; }
+    .product-meta { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+    .auth-wrap { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 24px; }
+    .auth-card { width: 100%; max-width: 380px; background: var(--bg-card); border-radius: 20px; padding: 28px 22px; box-shadow: var(--shadow); border: 1px solid var(--border); }
+    .auth-card h1 { font-size: 22px; text-align: center; margin-bottom: 6px; }
+    .auth-card .sub { text-align: center; color: var(--text-muted); font-size: 13px; margin-bottom: 24px; }
+    .auth-card .field { margin-bottom: 12px; }
+    .auth-error { background: #fde8e8; color: var(--danger); padding: 10px 12px; border-radius: 10px; font-size: 13px; margin-bottom: 12px; }
+    .auth-switch { text-align: center; margin-top: 16px; font-size: 13px; color: var(--text-muted); }
+    .auth-switch button { color: var(--primary-dark); font-weight: 600; text-decoration: underline; }
+    .loading { text-align: center; padding: 60px 20px; color: var(--text-muted); }
+    .user-badge { font-size: 12px; color: var(--text-muted); max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mall-tag { display: inline-block; margin: 2px 4px 2px 0; background: var(--accent); padding: 2px 8px; border-radius: 6px; font-size: 11px; color: var(--primary-dark); }
+    @media (max-width: 600px) {
+      .main { padding: 12px 12px 100px; }
+      .form-grid { grid-template-columns: 1fr; }
+      .field input, .field select { padding: 12px 14px; font-size: 15px; }
+      .btn { padding: 12px 16px; font-size: 15px; }
+    }
+
+    .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; text-align: center; }
+    .cal-head { font-size: 11px; color: var(--text-muted); padding: 6px 0; }
+    .cal-day { min-height: 46px; border-radius: 10px; padding: 4px 2px; background: var(--bg-input); }
+    .cal-day.has { background: var(--accent); }
+    .cal-day.today { border: 1.5px solid var(--primary); }
+    .cal-num { font-size: 12px; font-weight: 600; }
+    .cal-amt { font-size: 9px; color: var(--primary-dark); margin-top: 2px; line-height: 1.15; white-space: pre-line; }
+    .cal-nav { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+    .cal-nav button { padding: 6px 12px; border-radius: 8px; background: var(--accent); font-size: 13px; }
+    .cal-title { font-weight: 600; font-size: 15px; }
+    .chart-bars { display: flex; align-items: flex-end; gap: 6px; height: 120px; padding-top: 8px; overflow-x: auto; }
+    .chart-bar-wrap { flex: 1; min-width: 28px; display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
+    .chart-bar { width: 100%; max-width: 28px; border-radius: 6px 6px 2px 2px; background: linear-gradient(180deg, var(--primary), var(--primary-dark)); min-height: 4px; }
+    .chart-label { font-size: 10px; color: var(--text-muted); margin-top: 4px; }
+    .chart-val { font-size: 9px; margin-bottom: 2px; }
+    .btn-danger-sm { color: var(--danger); font-size: 12px; padding: 4px 8px; border: 1px solid #f0c0c0; border-radius: 8px; }
+    .bulk-area { width: 100%; min-height: 80px; padding: 10px; border: 1px dashed var(--border); border-radius: 10px; font-size: 13px; background: var(--bg-input); }
+    @media (max-width: 600px) {
+      .cal-day { min-height: 42px; }
+      .chart-bars { height: 100px; }
+      .summary-grid { grid-template-columns: 1fr 1fr; }
+    }
+
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const SUPABASE_URL = 'https://cwxxojqfcuzfjqkfazjv.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_TiAtHRXF5UxzSjJarcu75g_twyG0UuT';
+    const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    const TABS = [
+      { id: 'inventory', label: '재고', icon: '📦' },
+      { id: 'sales', label: '매출', icon: '💰' },
+      { id: 'buys', label: '사입', icon: '🛒' },
+      { id: 'expenses', label: '광고', icon: '🚚' },
+      { id: 'lists', label: '목록', icon: '📋' },
+      { id: 'dashboard', label: '전체', icon: '📊' },
+    ];
+
+    function uid() { return crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2); }
+    function today() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+    }
+    function formatWon(n) { return (n || 0).toLocaleString('ko-KR') + '원'; }
+
+    // ========== Auth Screen ==========
+    function AuthScreen({ onLogin }) {
+      const [mode, setMode] = useState('login'); // login | signup
+      const [email, setEmail] = useState('');
+      const [password, setPassword] = useState('');
+      const [error, setError] = useState('');
+      const [loading, setLoading] = useState(false);
+
+      async function submit(e) {
+        e.preventDefault();
+        setError('');
+        setLoading(true);
+        try {
+          if (mode === 'signup') {
+            const { data, error } = await supabase.auth.signUp({ email, password });
+            if (error) throw error;
+            if (data.session) onLogin(data.session);
+            else setError('가입 확인 메일을 보냈습니다. 메일 확인 후 로그인해주세요. (메일 확인이 꺼져 있으면 바로 로그인됩니다)');
+          } else {
+            const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            onLogin(data.session);
+          }
+        } catch (err) {
+          setError(err.message || '오류가 발생했습니다');
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      return (
+        <div className="auth-wrap">
+          <div className="auth-card">
+            <h1>🛍️ 쇼핑몰 통합장부</h1>
+            <p className="sub">폰·PC 어디서나 같은 장부</p>
+            {error && <div className="auth-error">{error}</div>}
+            <form onSubmit={submit}>
+              <div className="field">
+                <label>이메일</label>
+                <input type="email" value={email} onChange={e => setEmail(e.target.value)} required placeholder="email@example.com" />
+              </div>
+              <div className="field">
+                <label>비밀번호 (6자 이상)</label>
+                <input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} placeholder="••••••" />
+              </div>
+              <div className="mt-12">
+                <button className="btn btn-primary" type="submit" disabled={loading}>
+                  {loading ? '처리 중...' : (mode === 'login' ? '로그인' : '회원가입')}
+                </button>
+              </div>
+            </form>
+            <div className="auth-switch">
+              {mode === 'login' ? (
+                <>계정이 없나요? <button type="button" onClick={() => { setMode('signup'); setError(''); }}>회원가입</button></>
+              ) : (
+                <>이미 계정이 있나요? <button type="button" onClick={() => { setMode('login'); setError(''); }}>로그인</button></>
+              )}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ========== Main App ==========
+
+    function formatCalAmt(n) {
+      if (!n || n <= 0) return '';
+      if (n >= 10000) return (n/10000).toFixed(n % 10000 === 0 ? 0 : 1) + '만';
+      if (n >= 1000) return Math.round(n/1000) + '천';
+      return String(n);
+    }
+    function getMonthMatrix(year, month) {
+      const first = new Date(year, month, 1);
+      const startDay = first.getDay();
+      const daysInMonth = new Date(year, month + 1, 0).getDate();
+      const cells = [];
+      for (let i = 0; i < startDay; i++) cells.push(null);
+      for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+      while (cells.length % 7 !== 0) cells.push(null);
+      return cells;
+    }
+
+    function MainApp({ session, onLogout }) {
+      const userId = session.user.id;
+      const [tab, setTab] = useState('inventory');
+      const [loading, setLoading] = useState(true);
+      const [products, setProducts] = useState([]);
+      const [orders, setOrders] = useState([]);
+      const [buys, setBuys] = useState([]);
+      const [expenses, setExpenses] = useState([]);
+      const [mallList, setMallList] = useState([]); // 등록된 쇼핑몰
+      const [newMallName, setNewMallName] = useState('');
+      const [showMallManage, setShowMallManage] = useState(false);
+      const [calYear, setCalYear] = useState(new Date().getFullYear());
+      const [calMonth, setCalMonth] = useState(new Date().getMonth());
+      const [chartPeriod, setChartPeriod] = useState('7days');
+      const [listSub, setListSub] = useState('suppliers'); // suppliers | items
+      const [editingVariant, setEditingVariant] = useState(null);
+      const [editingProduct, setEditingProduct] = useState(null); // product object for edit form // {productId, variantId, color, size, option, cost, price}
+
+      const [showBulk, setShowBulk] = useState(false);
+      const [bulkText, setBulkText] = useState('');
+      const [search, setSearch] = useState('');
+      const [showAdd, setShowAdd] = useState(false);
+      const [msg, setMsg] = useState('');
+
+      // product form
+      const [pSupplier, setPSupplier] = useState('');
+      const [pName, setPName] = useState('');
+      const [pSupplierName, setPSupplierName] = useState('');
+      const [pColors, setPColors] = useState('');
+      const [pSizes, setPSizes] = useState('');
+      const [pQty, setPQty] = useState('0');
+      const [pCost, setPCost] = useState('');
+      const [pPrice, setPPrice] = useState('');
+      const [pMall1, setPMall1] = useState(''); const [pMallName1, setPMallName1] = useState('');
+      const [pMall2, setPMall2] = useState(''); const [pMallName2, setPMallName2] = useState('');
+      const [pMall3, setPMall3] = useState(''); const [pMallName3, setPMallName3] = useState('');
+
+      // sales form
+      const [sDate, setSDate] = useState(today());
+      const [sMall, setSMall] = useState('');
+      const [sProductId, setSProductId] = useState('');
+      const [sVariantId, setSVariantId] = useState('');
+      const [sQty, setSQty] = useState('1');
+      const [sSearch, setSSearch] = useState('');
+      const [saleLines, setSaleLines] = useState([]); // [{productId, variantId, qty, label, price, cost, stock}]
+
+      // buy form
+      const [bDate, setBDate] = useState(today());
+      const [bProductId, setBProductId] = useState('');
+      const [bVariantId, setBVariantId] = useState('');
+      const [bQty, setBQty] = useState('1');
+      const [bCost, setBCost] = useState('');
+      const [bSearch, setBSearch] = useState('');
+
+      // expense form
+      const [eDate, setEDate] = useState(today());
+      const [eType, setEType] = useState('ad');
+      const [eAmount, setEAmount] = useState('');
+      const [eMemo, setEMemo] = useState('');
+
+      useEffect(() => { loadAll(); }, []);
+
+      async function loadAll() {
+        setLoading(true);
+        try {
+          const [pRes, vRes, oRes, olRes, bRes, blRes, eRes, mRes] = await Promise.all([
+            supabase.from('products').select('*').eq('user_id', userId),
+            supabase.from('variants').select('*').eq('user_id', userId),
+            supabase.from('orders').select('*').eq('user_id', userId).order('date', { ascending: false }),
+            supabase.from('order_lines').select('*').eq('user_id', userId),
+            supabase.from('buys').select('*').eq('user_id', userId).order('date', { ascending: false }),
+            supabase.from('buy_lines').select('*').eq('user_id', userId),
+            supabase.from('expenses').select('*').eq('user_id', userId).order('date', { ascending: false }),
+            supabase.from('user_malls').select('*').eq('user_id', userId).order('created_at'),
+          ]);
+
+          const variantsByProduct = {};
+          (vRes.data || []).forEach(v => {
+            if (!variantsByProduct[v.product_id]) variantsByProduct[v.product_id] = [];
+            variantsByProduct[v.product_id].push({
+              id: v.id, color: v.color || '', size: v.size || '', option: v.option || '',
+              qty0: v.qty0 || 0, cost: v.cost || 0, price: v.price || 0
+            });
+          });
+
+          const prods = (pRes.data || []).map(p => ({
+            id: p.id, supplier: p.supplier, name: p.name, supplierName: p.supplier_name,
+            malls: p.malls || {}, variants: variantsByProduct[p.id] || [], createdAt: p.created_at
+          }));
+
+          const linesByOrder = {};
+          (olRes.data || []).forEach(l => {
+            if (!linesByOrder[l.order_id]) linesByOrder[l.order_id] = [];
+            linesByOrder[l.order_id].push({
+              productId: l.product_id, variantId: l.variant_id, qty: l.qty, price: l.price, cost: l.cost,
+              backorder: l.backorder, est: l.est, supplier: l.supplier, productName: l.product_name, optionStr: l.option_str
+            });
+          });
+          const ords = (oRes.data || []).map(o => ({
+            id: o.id, date: o.date, mall: o.mall, memo: o.memo, lines: linesByOrder[o.id] || []
+          }));
+
+          const blByBuy = {};
+          (blRes.data || []).forEach(l => {
+            if (!blByBuy[l.buy_id]) blByBuy[l.buy_id] = [];
+            blByBuy[l.buy_id].push({
+              productId: l.product_id, variantId: l.variant_id, qty: l.qty, unitCost: l.unit_cost, amount: l.amount
+            });
+          });
+          const buyList = (bRes.data || []).map(b => ({
+            id: b.id, date: b.date, supplier: b.supplier, memo: b.memo, lines: blByBuy[b.id] || []
+          }));
+
+          setProducts(prods);
+          setOrders(ords);
+          setBuys(buyList);
+          setExpenses((eRes.data || []).map(e => ({
+            id: e.id, date: e.date, type: e.type, amount: e.amount, memo: e.memo
+          })));
+          setMallList((mRes.data || []).map(m => ({ id: m.id, name: m.name })));
+        } catch (err) {
+          console.error(err);
+          setMsg('데이터 불러오기 실패: ' + (err.message || ''));
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      function calcStock(productId, variantId) {
+        const p = products.find(x => x.id === productId);
+        const v = p?.variants.find(x => x.id === variantId);
+        if (!v) return 0;
+        const bought = buys.reduce((s, b) => s + b.lines.filter(l => l.productId === productId && l.variantId === variantId).reduce((a, l) => a + l.qty, 0), 0);
+        const sold = orders.reduce((s, o) => s + o.lines.filter(l => l.productId === productId && l.variantId === variantId).reduce((a, l) => a + l.qty, 0), 0);
+        return v.qty0 + bought - sold;
+      }
+
+      function flash(text) {
+        setMsg(text);
+        setTimeout(() => setMsg(''), 2500);
+      }
+
+      async function addMall() {
+        const name = newMallName.trim();
+        if (!name) { alert('쇼핑몰 이름을 입력하세요.'); return; }
+        if (mallList.some(m => m.name === name)) { alert('이미 등록된 쇼핑몰입니다.'); return; }
+        try {
+          const { data, error } = await supabase.from('user_malls').insert({ user_id: userId, name }).select().single();
+          if (error) {
+            console.error('mall insert error', error);
+            alert('추가 실패: ' + (error.message || JSON.stringify(error)) + '\n\n코드: ' + (error.code || ''));
+            return;
+          }
+          if (!data) {
+            alert('추가 실패: 응답 데이터가 없습니다. RLS 정책을 확인해주세요.');
+            return;
+          }
+          setMallList(prev => [...prev, { id: data.id, name: data.name }]);
+          setNewMallName('');
+          flash('쇼핑몰이 등록되었습니다');
+        } catch (err) {
+          console.error(err);
+          alert('추가 중 오류: ' + (err.message || String(err)));
+        }
+      }
+
+      async function deleteMall(id) {
+        if (!confirm('이 쇼핑몰을 삭제할까요?')) return;
+        const { error } = await supabase.from('user_malls').delete().eq('id', id).eq('user_id', userId);
+        if (error) { alert(error.message); return; }
+        setMallList(prev => prev.filter(m => m.id !== id));
+        flash('삭제되었습니다');
+      }
+
+      async function deleteProduct(id) {
+        if (!confirm('이 상품과 관련 변형을 삭제할까요?')) return;
+        await supabase.from('variants').delete().eq('product_id', id).eq('user_id', userId);
+        const { error } = await supabase.from('products').delete().eq('id', id).eq('user_id', userId);
+        if (error) { alert(error.message); return; }
+        setProducts(prev => prev.filter(p => p.id !== id));
+        flash('상품이 삭제되었습니다');
+      }
+
+      async function deleteOrder(id) {
+        if (!confirm('이 매출을 삭제할까요?')) return;
+        await supabase.from('order_lines').delete().eq('order_id', id).eq('user_id', userId);
+        const { error } = await supabase.from('orders').delete().eq('id', id).eq('user_id', userId);
+        if (error) { alert(error.message); return; }
+        setOrders(prev => prev.filter(o => o.id !== id));
+        flash('매출이 삭제되었습니다');
+      }
+
+      async function deleteBuy(id) {
+        if (!confirm('이 사입을 삭제할까요?')) return;
+        await supabase.from('buy_lines').delete().eq('buy_id', id).eq('user_id', userId);
+        const { error } = await supabase.from('buys').delete().eq('id', id).eq('user_id', userId);
+        if (error) { alert(error.message); return; }
+        setBuys(prev => prev.filter(b => b.id !== id));
+        flash('사입이 삭제되었습니다');
+      }
+
+      async function deleteExpense(id) {
+        if (!confirm('이 지출을 삭제할까요?')) return;
+        const { error } = await supabase.from('expenses').delete().eq('id', id).eq('user_id', userId);
+        if (error) { alert(error.message); return; }
+        setExpenses(prev => prev.filter(e => e.id !== id));
+        flash('지출이 삭제되었습니다');
+      }
+
+      async function saveVariantEdit() {
+        if (!editingVariant) return;
+        const { productId, variantId, color, size, option, cost, price } = editingVariant;
+        const { error } = await supabase.from('variants').update({
+          color: color || '', size: size || '', option: option || '',
+          cost: Number(cost) || 0, price: Number(price) || 0
+        }).eq('id', variantId).eq('user_id', userId);
+        if (error) { alert(error.message); return; }
+        setProducts(prev => prev.map(p => {
+          if (p.id !== productId) return p;
+          return {
+            ...p,
+            variants: p.variants.map(v => v.id !== variantId ? v : {
+              ...v, color: color || '', size: size || '', option: option || '',
+              cost: Number(cost) || 0, price: Number(price) || 0
+            })
+          };
+        }));
+        setEditingVariant(null);
+        flash('수정되었습니다');
+      }
+
+      async function saveProductEdit() {
+        if (!editingProduct) return;
+        const p = editingProduct;
+        const { error } = await supabase.from('products').update({
+          supplier: p.supplier,
+          name: p.name,
+          supplier_name: p.supplierName || null,
+          malls: p.malls || {}
+        }).eq('id', p.id).eq('user_id', userId);
+        if (error) { alert(error.message); return; }
+        // update variants qty0, cost, price, color, size
+        for (const v of p.variants) {
+          const { error: ve } = await supabase.from('variants').update({
+            color: v.color || '', size: v.size || '', option: v.option || '',
+            qty0: Number(v.qty0) || 0, cost: Number(v.cost) || 0, price: Number(v.price) || 0
+          }).eq('id', v.id).eq('user_id', userId);
+          if (ve) { alert(ve.message); return; }
+        }
+        setProducts(prev => prev.map(x => x.id === p.id ? { ...p, variants: p.variants.map(v => ({...v})) } : x));
+        setEditingProduct(null);
+        flash('상품이 수정되었습니다');
+      }
+
+      function exportBackup() {
+        const payload = { products, orders, buys, expenses, mallList, exportedAt: new Date().toISOString() };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'shopping-ledger-backup-' + today() + '.json';
+        a.click();
+        flash('백업 파일을 저장했습니다');
+      }
+
+
+      async function addProduct() {
+        if (!pSupplier || !pName || !pCost || !pPrice) { alert('거래처, 상품명, 사입단가, 판매가는 필수입니다.'); return; }
+        const colors = pColors.split(',').map(s => s.trim()).filter(Boolean);
+        const sizes = pSizes.split(',').map(s => s.trim()).filter(Boolean);
+        const colorList = colors.length ? colors : [''];
+        const sizeList = sizes.length ? sizes : [''];
+        const malls = {};
+        if (pMall1 && pMallName1) malls[pMall1] = pMallName1;
+        if (pMall2 && pMallName2) malls[pMall2] = pMallName2;
+        if (pMall3 && pMallName3) malls[pMall3] = pMallName3;
+
+        const { data: prod, error } = await supabase.from('products').insert({
+          user_id: userId, supplier: pSupplier, name: pName, supplier_name: pSupplierName || null, malls
+        }).select().single();
+        if (error) { alert(error.message); return; }
+
+        const variantRows = [];
+        colorList.forEach(color => sizeList.forEach(size => {
+          variantRows.push({
+            product_id: prod.id, user_id: userId, color, size, option: '',
+            qty0: Number(pQty) || 0, cost: Number(pCost) || 0, price: Number(pPrice) || 0
+          });
+        }));
+        const { data: vars, error: vErr } = await supabase.from('variants').insert(variantRows).select();
+        if (vErr) { alert(vErr.message); return; }
+
+        setProducts(prev => [...prev, {
+          id: prod.id, supplier: pSupplier, name: pName, supplierName: pSupplierName,
+          malls, variants: (vars || []).map(v => ({
+            id: v.id, color: v.color, size: v.size, option: v.option || '',
+            qty0: v.qty0, cost: v.cost, price: v.price
+          })), createdAt: prod.created_at
+        }]);
+        setShowAdd(false);
+        setPSupplier(''); setPName(''); setPSupplierName(''); setPColors(''); setPSizes('');
+        setPQty('0'); setPCost(''); setPPrice('');
+        setPMall1(''); setPMallName1(''); setPMall2(''); setPMallName2(''); setPMall3(''); setPMallName3('');
+        flash('상품이 등록되었습니다');
+      }
+
+      function addToSaleCart(p, v) {
+        const existing = saleLines.find(l => l.variantId === v.id);
+        if (existing) {
+          setSaleLines(prev => prev.map(l => l.variantId === v.id ? { ...l, qty: l.qty + 1 } : l));
+        } else {
+          setSaleLines(prev => [...prev, {
+            productId: p.id, variantId: v.id, qty: 1,
+            label: p.name + ' · ' + ([v.color, v.size].filter(Boolean).join(' / ') || '기본'),
+            supplier: p.supplier, productName: p.name,
+            optionStr: [v.color, v.size].filter(Boolean).join(' / '),
+            price: v.price, cost: v.cost
+          }]);
+        }
+        setSSearch('');
+        setSProductId('');
+        setSVariantId('');
+      }
+
+      async function addSale() {
+        if (!sMall) { alert('쇼핑몰을 선택하세요.'); return; }
+        if (saleLines.length === 0) { alert('상품을 하나 이상 추가하세요.'); return; }
+
+        const { data: order, error } = await supabase.from('orders').insert({
+          user_id: userId, date: sDate, mall: sMall
+        }).select().single();
+        if (error) { alert(error.message); return; }
+
+        const linesToInsert = saleLines.map(l => {
+          const stock = calcStock(l.productId, l.variantId);
+          const backorder = stock < l.qty;
+          return {
+            order_id: order.id, user_id: userId, product_id: l.productId, variant_id: l.variantId,
+            qty: l.qty, price: l.price, cost: l.cost, backorder,
+            est: backorder ? l.cost : null,
+            supplier: l.supplier, product_name: l.productName, option_str: l.optionStr
+          };
+        });
+        const { error: lErr } = await supabase.from('order_lines').insert(linesToInsert);
+        if (lErr) { alert(lErr.message); return; }
+
+        setOrders(prev => [{
+          id: order.id, date: sDate, mall: sMall,
+          lines: saleLines.map(l => ({
+            productId: l.productId, variantId: l.variantId, qty: l.qty, price: l.price, cost: l.cost,
+            backorder: calcStock(l.productId, l.variantId) < l.qty,
+            supplier: l.supplier, productName: l.productName, optionStr: l.optionStr
+          }))
+        }, ...prev]);
+        setSaleLines([]);
+        setSQty('1'); setSProductId(''); setSVariantId(''); setSSearch('');
+        flash('매출이 저장되었습니다 (' + linesToInsert.length + '개 품목)');
+      }
+
+      async function addBuy() {
+        if (!bProductId || !bVariantId || !bQty || !bCost) { alert('상품, 수량, 단가를 입력하세요.'); return; }
+        const product = products.find(p => p.id === bProductId);
+        const qty = Number(bQty), unitCost = Number(bCost);
+
+        const { data: buy, error } = await supabase.from('buys').insert({
+          user_id: userId, date: bDate, supplier: product?.supplier || ''
+        }).select().single();
+        if (error) { alert(error.message); return; }
+
+        const { error: lErr } = await supabase.from('buy_lines').insert({
+          buy_id: buy.id, user_id: userId, product_id: bProductId, variant_id: bVariantId,
+          qty, unit_cost: unitCost, amount: qty * unitCost
+        });
+        if (lErr) { alert(lErr.message); return; }
+
+        // update variant cost
+        await supabase.from('variants').update({ cost: unitCost }).eq('id', bVariantId).eq('user_id', userId);
+        setProducts(prev => prev.map(p => p.id !== bProductId ? p : {
+          ...p, variants: p.variants.map(v => v.id === bVariantId ? { ...v, cost: unitCost } : v)
+        }));
+
+        // 선주문 원가 보정: backorder 라인의 cost를 실제 사입단가로 맞춤
+        const { data: backLines } = await supabase.from('order_lines')
+          .select('*').eq('user_id', userId).eq('variant_id', bVariantId).eq('backorder', true);
+        if (backLines && backLines.length) {
+          let remaining = qty;
+          for (const line of backLines) {
+            if (remaining <= 0) break;
+            const take = Math.min(remaining, line.qty);
+            remaining -= take;
+            const est = line.est != null ? line.est : line.cost;
+            const adjusted = Math.round(line.cost + (take * (unitCost - est)) / line.qty);
+            const stillBack = take < line.qty;
+            await supabase.from('order_lines').update({
+              cost: adjusted, backorder: stillBack, est: stillBack ? est : null
+            }).eq('id', line.id);
+          }
+          // reload orders for updated costs
+          const { data: oRes } = await supabase.from('orders').select('*').eq('user_id', userId).order('date', { ascending: false });
+          const { data: olRes } = await supabase.from('order_lines').select('*').eq('user_id', userId);
+          const linesByOrder = {};
+          (olRes || []).forEach(l => {
+            if (!linesByOrder[l.order_id]) linesByOrder[l.order_id] = [];
+            linesByOrder[l.order_id].push({
+              productId: l.product_id, variantId: l.variant_id, qty: l.qty, price: l.price, cost: l.cost,
+              backorder: l.backorder, est: l.est, supplier: l.supplier, productName: l.product_name, optionStr: l.option_str
+            });
+          });
+          setOrders((oRes || []).map(o => ({
+            id: o.id, date: o.date, mall: o.mall, memo: o.memo, lines: linesByOrder[o.id] || []
+          })));
+        }
+
+        setBuys(prev => [{
+          id: buy.id, date: bDate, supplier: product?.supplier || '',
+          lines: [{ productId: bProductId, variantId: bVariantId, qty, unitCost, amount: qty * unitCost }]
+        }, ...prev]);
+        setBQty('1'); setBCost(''); setBProductId(''); setBVariantId('');
+        flash('사입이 저장되었습니다');
+      }
+
+      async function addExpense() {
+        if (!eAmount) { alert('금액을 입력하세요.'); return; }
+        const { data, error } = await supabase.from('expenses').insert({
+          user_id: userId, date: eDate, type: eType, amount: Number(eAmount), memo: eMemo || null
+        }).select().single();
+        if (error) { alert(error.message); return; }
+        setExpenses(prev => [{ id: data.id, date: eDate, type: eType, amount: Number(eAmount), memo: eMemo }, ...prev]);
+        setEAmount(''); setEMemo('');
+        flash('지출이 저장되었습니다');
+      }
+
+      const filtered = useMemo(() => {
+        if (!search.trim()) return products;
+        const terms = search.trim().toLowerCase().split(/\s+/);
+        return products.filter(p => {
+          const hay = [p.supplier, p.name, p.supplierName || '', ...Object.values(p.malls || {}),
+            ...p.variants.flatMap(v => [v.color, v.size, v.option])].join(' ').toLowerCase();
+          return terms.every(t => hay.includes(t));
+        });
+      }, [search, products]);
+
+      const summary = useMemo(() => {
+        let sales = 0, cost = 0, ad = 0, ship = 0;
+        orders.forEach(o => o.lines.forEach(l => { sales += l.price * l.qty; cost += l.cost * l.qty; }));
+        expenses.forEach(e => { if (e.type === 'ad') ad += e.amount; else ship += e.amount; });
+        return { sales, cost, ad, ship, profit: sales - cost - ad - ship, margin: sales > 0 ? ((sales - cost) / sales * 100) : 0 };
+      }, [orders, expenses]);
+
+      
+      function renderCalendar(type) {
+        const cells = getMonthMatrix(calYear, calMonth);
+        const salesMap = {}, expMap = {};
+        const prefix = calYear + '-' + String(calMonth+1).padStart(2,'0');
+        orders.forEach(o => {
+          if (!o.date.startsWith(prefix)) return;
+          const day = parseInt(o.date.slice(8,10), 10);
+          const amt = o.lines.reduce((s,l) => s + l.price * l.qty, 0);
+          salesMap[day] = (salesMap[day] || 0) + amt;
+        });
+        expenses.forEach(e => {
+          if (!e.date.startsWith(prefix)) return;
+          const day = parseInt(e.date.slice(8,10), 10);
+          expMap[day] = (expMap[day] || 0) + e.amount;
+        });
+        const week = ['일','월','화','수','목','금','토'];
+        const todayD = new Date();
+        const isThis = todayD.getFullYear() === calYear && todayD.getMonth() === calMonth;
+        return (
+          <div className="card">
+            <div className="cal-nav">
+              <button type="button" onClick={() => { if (calMonth===0) { setCalYear(y=>y-1); setCalMonth(11);} else setCalMonth(m=>m-1); }}>◀</button>
+              <div className="cal-title">{calYear}년 {calMonth+1}월</div>
+              <button type="button" onClick={() => { if (calMonth===11) { setCalYear(y=>y+1); setCalMonth(0);} else setCalMonth(m=>m+1); }}>▶</button>
+            </div>
+            <div className="cal-grid">
+              {week.map(w => <div key={w} className="cal-head">{w}</div>)}
+              {cells.map((d,i) => {
+                if (d === null) return <div key={i} className="cal-day" style={{opacity:0.3}}></div>;
+                const s = salesMap[d]||0, e = expMap[d]||0;
+                const has = (type!=='expense' && s>0) || (type!=='sales' && e>0);
+                let amtText = '';
+                if (type==='sales' && s>0) amtText = formatCalAmt(s);
+                else if (type==='expense' && e>0) amtText = formatCalAmt(e);
+                else if (type==='both') {
+                  if (s>0) amtText = formatCalAmt(s);
+                  if (e>0) amtText += (amtText?'\n':'') + '지'+formatCalAmt(e);
+                }
+                return (
+                  <div key={i} className={'cal-day'+(has?' has':'')+(isThis && d===todayD.getDate()?' today':'')}>
+                    <div className="cal-num">{d}</div>
+                    {amtText && <div className="cal-amt">{amtText}</div>}
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        );
+      }
+
+      function getPeriodData() {
+        const now = new Date();
+        let from = null, to = today();
+        if (chartPeriod === '7days') {
+          const d = new Date(); d.setDate(d.getDate()-6);
+          from = d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+        } else if (chartPeriod === 'thisMonth') {
+          from = now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-01';
+        } else if (chartPeriod === 'lastMonth') {
+          const y = now.getMonth()===0 ? now.getFullYear()-1 : now.getFullYear();
+          const m = now.getMonth()===0 ? 12 : now.getMonth();
+          from = y+'-'+String(m).padStart(2,'0')+'-01';
+          to = y+'-'+String(m).padStart(2,'0')+'-'+String(new Date(y,m,0).getDate()).padStart(2,'0');
+        }
+        const byDay = {}, byMall = {};
+        orders.forEach(o => {
+          if (from && o.date < from) return;
+          if (to && o.date > to) return;
+          let amt=0, cost=0;
+          o.lines.forEach(l => { amt += l.price*l.qty; cost += l.cost*l.qty; });
+          byDay[o.date] = (byDay[o.date]||0) + amt;
+          if (!byMall[o.mall]) byMall[o.mall] = { sales:0, cost:0 };
+          byMall[o.mall].sales += amt; byMall[o.mall].cost += cost;
+        });
+        let days;
+        if (chartPeriod === '7days') {
+          days = [];
+          for (let i=6;i>=0;i--) {
+            const d=new Date(); d.setDate(d.getDate()-i);
+            const key=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+            days.push({ label:(d.getMonth()+1)+'/'+d.getDate(), amount: byDay[key]||0 });
+          }
+        } else {
+          days = Object.keys(byDay).sort().map(k => ({ label: k.slice(5).replace('-','/'), amount: byDay[k] }));
+        }
+        return { days, byMall };
+      }
+
+      function renderSalesChart() {
+        const { days } = getPeriodData();
+        const max = Math.max(...days.map(d=>d.amount), 1);
+        const labels = { '7days':'최근 7일', 'thisMonth':'이번 달', 'lastMonth':'지난 달', 'all':'전체' };
+        return (
+          <div className="card">
+            <div className="card-title" style={{display:'flex',justifyContent:'space-between',alignItems:'center',flexWrap:'wrap',gap:8}}>
+              <span>매출 그래프 ({labels[chartPeriod]})</span>
+              <select value={chartPeriod} onChange={e=>setChartPeriod(e.target.value)} style={{padding:'6px 10px',borderRadius:8,border:'1px solid var(--border)',background:'var(--bg-input)'}}>
+                <option value="7days">최근 7일</option>
+                <option value="thisMonth">이번 달</option>
+                <option value="lastMonth">지난 달</option>
+                <option value="all">전체</option>
+              </select>
+            </div>
+            {days.every(d=>d.amount===0) ? <p className="text-muted text-sm">해당 기간 매출이 없습니다.</p> : (
+              <div className="chart-bars">
+                {days.map((d,i)=>(
+                  <div key={i} className="chart-bar-wrap">
+                    <div className="chart-val">{d.amount>0?formatCalAmt(d.amount):''}</div>
+                    <div className="chart-bar" style={{height: Math.max(4,(d.amount/max)*90)+'px'}}></div>
+                    <div className="chart-label">{d.label}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      function renderMallSales() {
+        const { byMall } = getPeriodData();
+        const list = Object.entries(byMall).sort((a,b)=>b[1].sales-a[1].sales);
+        if (!list.length) return null;
+        const total = list.reduce((s,[,v])=>s+v.sales,0);
+        return (
+          <div className="card">
+            <div className="card-title">쇼핑몰별 매출 · 마진</div>
+            <div className="table-wrap">
+              <table>
+                <thead><tr><th>쇼핑몰</th><th className="num">매출</th><th className="num">원가</th><th className="num">마진</th><th className="num">마진율</th></tr></thead>
+                <tbody>
+                  {list.map(([mall,v])=>{
+                    const m = v.sales - v.cost;
+                    const rate = v.sales>0 ? ((m/v.sales)*100).toFixed(1) : '0';
+                    return (
+                      <tr key={mall}>
+                        <td>{mall}</td>
+                        <td className="num">{formatWon(v.sales)}</td>
+                        <td className="num">{formatWon(v.cost)}</td>
+                        <td className="num" style={{color: m>=0?'var(--success)':'var(--danger)',fontWeight:600}}>{formatWon(m)}</td>
+                        <td className="num">{rate}%</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-xs text-muted mt-8">※ 마진 = 매출 − 판매원가 (광고·택배는 전체 순수익에만 반영)</p>
+          </div>
+        );
+      }
+
+
+      
+      function renderSupplierList() {
+        const map = {};
+        products.forEach(p => {
+          if (!map[p.supplier]) map[p.supplier] = { count: 0, variants: 0, names: [] };
+          map[p.supplier].count += 1;
+          map[p.supplier].variants += p.variants.length;
+          map[p.supplier].names.push(p.name);
+        });
+        const list = Object.entries(map).sort((a,b) => a[0].localeCompare(b[0], 'ko'));
+        return (
+          <div className="card">
+            <div className="card-title">거래처 목록 ({list.length})</div>
+            {list.length === 0 ? (
+              <p className="text-sm text-muted">등록된 거래처가 없습니다. 상품을 등록하면 자동으로 쌓입니다.</p>
+            ) : (
+              <div className="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>거래처</th>
+                      <th className="num">상품 수</th>
+                      <th className="num">변형 수</th>
+                      <th>상품명</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {list.map(([name, v]) => (
+                      <tr key={name}>
+                        <td style={{fontWeight:600}}>{name}</td>
+                        <td className="num">{v.count}</td>
+                        <td className="num">{v.variants}</td>
+                        <td className="text-sm text-muted" style={{maxWidth:180, overflow:'hidden', textOverflow:'ellipsis'}}>{v.names.join(', ')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        );
+      }
+
+      function renderProductList() {
+        if (products.length === 0) {
+          return (
+            <div className="card">
+              <div className="card-title">물건 목록</div>
+              <p className="text-sm text-muted">등록된 상품이 없습니다.</p>
+            </div>
+          );
+        }
+        const rows = [];
+        products.forEach(p => {
+          p.variants.forEach(v => {
+            const stock = calcStock(p.id, v.id);
+            rows.push({
+              key: p.id + '-' + v.id,
+              productId: p.id,
+              variantId: v.id,
+              supplier: p.supplier,
+              name: p.name,
+              supplierName: p.supplierName || '',
+              color: v.color || '',
+              size: v.size || '',
+              optionVal: v.option || '',
+              option: [v.color, v.size, v.option].filter(Boolean).join(' / ') || '-',
+              stock,
+              cost: v.cost,
+              price: v.price,
+              malls: Object.entries(p.malls || {}).map(([m,n]) => m + ':' + n).join(' / ')
+            });
+          });
+        });
+        return (
+          <div className="card">
+            <div className="card-title">물건 목록 ({rows.length}개 변형)</div>
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>거래처</th>
+                    <th>상품명</th>
+                    <th>옵션</th>
+                    <th className="num">재고</th>
+                    <th className="num">원가</th>
+                    <th className="num">판매가</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {rows.map(r => (
+                    <tr key={r.key}>
+                      <td>{r.supplier}</td>
+                      <td>
+                        <div style={{fontWeight:500}}>{r.name}</div>
+                        {r.supplierName && <div className="text-xs text-muted">{r.supplierName}</div>}
+                      </td>
+                      <td>{r.option}</td>
+                      <td className={'num ' + (r.stock < 0 ? 'stock-neg' : 'stock-ok')}>{r.stock}</td>
+                      <td className="num">{formatWon(r.cost)}</td>
+                      <td className="num">{formatWon(r.price)}</td>
+                      <td>
+                        <button className="btn btn-ghost btn-sm" onClick={() => setEditingVariant({
+                          productId: r.productId, variantId: r.variantId,
+                          color: r.color, size: r.size, option: r.optionVal,
+                          cost: r.cost, price: r.price
+                        })}>수정</button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        );
+      }
+
+
+      if (loading) return <div className="loading">데이터 불러오는 중...</div>;
+
+      return (
+        <div className="app">
+          <header className="header">
+            <h1>🛍️ 쇼핑몰 통합장부</h1>
+            <div className="flex">
+              <span className="user-badge">{session.user.email}</span>
+              <button className="btn btn-ghost btn-sm" onClick={onLogout}>로그아웃</button>
+            </div>
+          </header>
+          {msg && <div style={{background:'#e8f5e9', color:'#2e7d32', textAlign:'center', padding:8, fontSize:13}}>{msg}</div>}
+
+          <main className="main">
+            {tab === 'inventory' && (
+              <>
+                <div className="search-box">
+                  <input placeholder="거래처 / 사입명 / 쇼핑몰판매명 / 색상 검색..." value={search} onChange={e => setSearch(e.target.value)} />
+                </div>
+                <div className="flex-between mb-8">
+                  <span className="text-sm text-muted">{filtered.length}개 상품</span>
+                  <button className="btn btn-primary btn-sm" style={{width:'auto'}} onClick={() => setShowAdd(!showAdd)}>{showAdd ? '닫기' : '+ 상품 등록'}</button>
+                </div>
+                {showAdd && (
+                  <div className="card">
+                    <div className="card-title">새 상품 등록</div>
+                    <div className="form-grid">
+                      <div className="field"><label>거래처 *</label><input value={pSupplier} onChange={e => setPSupplier(e.target.value)} /></div>
+                      <div className="field"><label>상품명 *</label><input value={pName} onChange={e => setPName(e.target.value)} /></div>
+                      <div className="field"><label>사입처 상품명</label><input value={pSupplierName} onChange={e => setPSupplierName(e.target.value)} /></div>
+                      <div className="field"><label>초기수량</label><input type="number" value={pQty} onChange={e => setPQty(e.target.value)} /></div>
+                      <div className="field"><label>색상 (쉼표)</label><input value={pColors} onChange={e => setPColors(e.target.value)} placeholder="블랙,화이트" /></div>
+                      <div className="field"><label>사이즈 (쉼표)</label><input value={pSizes} onChange={e => setPSizes(e.target.value)} placeholder="S,M,L" /></div>
+                      <div className="field"><label>사입단가 *</label><input type="number" value={pCost} onChange={e => setPCost(e.target.value)} /></div>
+                      <div className="field"><label>판매가 *</label><input type="number" value={pPrice} onChange={e => setPPrice(e.target.value)} /></div>
+                      <div className="field"><label>쇼핑몰1</label><select value={pMall1} onChange={e => setPMall1(e.target.value)}><option value="">선택</option>{mallList.map(m => <option key={m.id} value={m.name}>{m.name}</option>)}</select></div>
+                      <div className="field"><label>판매명1</label><input value={pMallName1} onChange={e => setPMallName1(e.target.value)} /></div>
+                      <div className="field"><label>쇼핑몰2</label><select value={pMall2} onChange={e => setPMall2(e.target.value)}><option value="">선택</option>{mallList.map(m => <option key={m.id} value={m.name}>{m.name}</option>)}</select></div>
+                      <div className="field"><label>판매명2</label><input value={pMallName2} onChange={e => setPMallName2(e.target.value)} /></div>
+                      <div className="field"><label>쇼핑몰3</label><select value={pMall3} onChange={e => setPMall3(e.target.value)}><option value="">선택</option>{mallList.map(m => <option key={m.id} value={m.name}>{m.name}</option>)}</select></div>
+                      <div className="field"><label>판매명3</label><input value={pMallName3} onChange={e => setPMallName3(e.target.value)} /></div>
+                    </div>
+                    <div className="mt-12"><button className="btn btn-primary" onClick={addProduct}>등록하기</button></div>
+                  </div>
+                )}
+                {editingProduct && (
+                  <div className="card" style={{border:'2px solid var(--primary)'}}>
+                    <div className="card-title">상품 수정</div>
+                    <div className="form-grid">
+                      <div className="field"><label>거래처</label><input value={editingProduct.supplier} onChange={e => setEditingProduct({...editingProduct, supplier: e.target.value})} /></div>
+                      <div className="field"><label>상품명</label><input value={editingProduct.name} onChange={e => setEditingProduct({...editingProduct, name: e.target.value})} /></div>
+                      <div className="field"><label>사입처 상품명</label><input value={editingProduct.supplierName || ''} onChange={e => setEditingProduct({...editingProduct, supplierName: e.target.value})} /></div>
+                    </div>
+                    <div className="card-title mt-12" style={{fontSize:14}}>변형 (색상·사이즈·초기재고·원가·판매가)</div>
+                    {editingProduct.variants.map((v, idx) => (
+                      <div key={v.id} className="form-grid" style={{marginBottom:10, paddingBottom:10, borderBottom:'1px solid var(--border)'}}>
+                        <div className="field"><label>색상</label><input value={v.color} onChange={e => {
+                          const variants = [...editingProduct.variants];
+                          variants[idx] = {...v, color: e.target.value};
+                          setEditingProduct({...editingProduct, variants});
+                        }} /></div>
+                        <div className="field"><label>사이즈</label><input value={v.size} onChange={e => {
+                          const variants = [...editingProduct.variants];
+                          variants[idx] = {...v, size: e.target.value};
+                          setEditingProduct({...editingProduct, variants});
+                        }} /></div>
+                        <div className="field"><label>초기재고(qty0)</label><input type="number" value={v.qty0} onChange={e => {
+                          const variants = [...editingProduct.variants];
+                          variants[idx] = {...v, qty0: e.target.value};
+                          setEditingProduct({...editingProduct, variants});
+                        }} /></div>
+                        <div className="field"><label>원가</label><input type="number" value={v.cost} onChange={e => {
+                          const variants = [...editingProduct.variants];
+                          variants[idx] = {...v, cost: e.target.value};
+                          setEditingProduct({...editingProduct, variants});
+                        }} /></div>
+                        <div className="field"><label>판매가</label><input type="number" value={v.price} onChange={e => {
+                          const variants = [...editingProduct.variants];
+                          variants[idx] = {...v, price: e.target.value};
+                          setEditingProduct({...editingProduct, variants});
+                        }} /></div>
+                      </div>
+                    ))}
+                    <div className="flex mt-12">
+                      <button className="btn btn-primary" style={{flex:1}} onClick={saveProductEdit}>저장</button>
+                      <button className="btn btn-ghost" style={{flex:1}} onClick={() => setEditingProduct(null)}>취소</button>
+                    </div>
+                    <p className="text-xs text-muted mt-8">※ 초기재고(qty0)만 직접 수정됩니다. 현재 재고 = 초기재고 + 사입 − 매출</p>
+                  </div>
+                )}
+                {filtered.length === 0 ? (
+                  <div className="empty"><p>등록된 상품이 없습니다.</p><p className="text-sm">상품을 등록해보세요.</p></div>
+                ) : filtered.map(product => (
+                  <div key={product.id} className="card">
+                    <div className="flex-between">
+                      <div className="product-name">{product.name}</div>
+                      <div className="flex" style={{gap:6}}>
+                        <button className="btn btn-ghost btn-sm" onClick={() => setEditingProduct(JSON.parse(JSON.stringify(product)))}>수정</button>
+                        <button className="btn-danger-sm" onClick={() => deleteProduct(product.id)}>삭제</button>
+                      </div>
+                    </div>
+                    <div className="product-meta">거래처: {product.supplier}{product.supplierName && ` · 사입명: ${product.supplierName}`}</div>
+                    <div className="mt-8">{Object.entries(product.malls || {}).map(([m, n]) => <span key={m} className="mall-tag">{m}: {n}</span>)}</div>
+                    <div className="table-wrap mt-8">
+                      <table>
+                        <thead><tr><th>옵션</th><th className="num">재고</th><th className="num">원가</th><th className="num">판매가</th><th className="num">마진율</th></tr></thead>
+                        <tbody>
+                          {product.variants.map(v => {
+                            const stock = calcStock(product.id, v.id);
+                            const margin = v.price > 0 ? ((v.price - v.cost) / v.price * 100).toFixed(1) : '0';
+                            return (
+                              <tr key={v.id}>
+                                <td>{[v.color, v.size, v.option].filter(Boolean).join(' / ') || '-'}</td>
+                                <td className={`num ${stock < 0 ? 'stock-neg' : 'stock-ok'}`}>{stock}</td>
+                                <td className="num">{formatWon(v.cost)}</td>
+                                <td className="num">{formatWon(v.price)}</td>
+                                <td className="num">{margin}%</td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </div>
+                ))}
+              </>
+            )}
+
+            {tab === 'sales' && (
+              <>
+                {renderSalesChart()}
+                {renderMallSales()}
+                {renderCalendar('sales')}
+                <div className="card">
+                  <div className="card-title">매출 등록</div>
+                  <div className="form-grid">
+                    <div className="field"><label>날짜</label><input type="date" value={sDate} onChange={e => setSDate(e.target.value)} /></div>
+                    <div className="field"><label>쇼핑몰</label><select value={sMall} onChange={e => setSMall(e.target.value)}><option value="">선택</option>{mallList.map(m => <option key={m.id} value={m.name}>{m.name}</option>)}</select></div>
+                    <div className="field" style={{gridColumn:'1/-1'}}>
+                      <label>상품 검색</label>
+                      <input
+                        value={sSearch}
+                        onChange={e => { setSSearch(e.target.value); setSProductId(''); setSVariantId(''); }}
+                        placeholder="거래처 / 상품명 / 사입명 / 쇼핑몰판매명 / 색상 / 사이즈"
+                      />
+                    </div>
+                  </div>
+                  {sSearch.trim() && (
+                    <div style={{maxHeight:200, overflowY:'auto', marginTop:8, border:'1px solid var(--border)', borderRadius:10}}>
+                      {products
+                        .flatMap(p => p.variants.map(v => ({ p, v })))
+                        .filter(({ p, v }) => {
+                          const hay = [p.supplier, p.name, p.supplierName || '', v.color, v.size, v.option, ...Object.values(p.malls || {})].join(' ').toLowerCase();
+                          return sSearch.trim().toLowerCase().split(/\s+/).every(t => hay.includes(t));
+                        })
+                        .slice(0, 30)
+                        .map(({ p, v }) => (
+                          <button
+                            key={p.id + '-' + v.id}
+                            type="button"
+                            style={{display:'block', width:'100%', textAlign:'left', padding:'10px 12px', borderBottom:'1px solid var(--border)', background:'var(--bg-card)'}}
+                            onClick={() => addToSaleCart(p, v)}
+                          >
+                            <div style={{fontWeight:600, fontSize:13}}>{p.name} · {[v.color, v.size].filter(Boolean).join(' / ') || '기본'}</div>
+                            <div className="text-xs text-muted">{p.supplier} · 재고 {calcStock(p.id, v.id)} · {formatWon(v.price)} · 탭하여 추가</div>
+                          </button>
+                        ))}
+                    </div>
+                  )}
+                  {saleLines.length > 0 && (
+                    <div className="mt-8" style={{border:'1px solid var(--border)', borderRadius:12, overflow:'hidden'}}>
+                      <div style={{padding:'8px 12px', background:'var(--accent)', fontWeight:600, fontSize:13}}>담은 상품 ({saleLines.length})</div>
+                      {saleLines.map((l, idx) => (
+                        <div key={l.variantId} className="flex-between" style={{padding:'10px 12px', borderTop:'1px solid var(--border)', gap:8}}>
+                          <div style={{flex:1, minWidth:0}}>
+                            <div style={{fontWeight:500, fontSize:13}}>{l.label}</div>
+                            <div className="text-xs text-muted">{formatWon(l.price)}</div>
+                          </div>
+                          <input type="number" min="1" value={l.qty} style={{width:56, padding:'6px', borderRadius:8, border:'1px solid var(--border)', textAlign:'center'}}
+                            onChange={e => {
+                              const q = Math.max(1, Number(e.target.value) || 1);
+                              setSaleLines(prev => prev.map((x, i) => i === idx ? { ...x, qty: q } : x));
+                            }}
+                          />
+                          <button type="button" className="btn-danger-sm" onClick={() => setSaleLines(prev => prev.filter((_, i) => i !== idx))}>삭제</button>
+                        </div>
+                      ))}
+                      <div style={{padding:'10px 12px', background:'var(--bg-input)', fontSize:13, fontWeight:600}}>
+                        합계 {formatWon(saleLines.reduce((s, l) => s + l.price * l.qty, 0))}
+                      </div>
+                    </div>
+                  )}
+                  <div className="mt-12"><button className="btn btn-primary" onClick={addSale}>매출 저장 {saleLines.length > 0 ? '(' + saleLines.length + '개 품목)' : ''}</button></div>
+                </div>
+                <div className="card">
+                  <div className="card-title">최근 매출</div>
+                  {orders.length === 0 ? <div className="empty"><p>매출 기록이 없습니다.</p></div> : (
+                    <div className="table-wrap">
+                      <table>
+                        <thead><tr><th>날짜</th><th>쇼핑몰</th><th>상품</th><th className="num">수량</th><th className="num">매출</th><th className="num">마진율</th><th></th></tr></thead>
+                        <tbody>
+                          {orders.slice(0, 30).map(o => o.lines.map((l, i) => (
+                            <tr key={o.id + '-' + i}>
+                              <td>{o.date}</td><td>{o.mall}</td>
+                              <td>{l.productName} {l.optionStr}{l.backorder && ' ⚠️'}</td>
+                              <td className="num">{l.qty}</td>
+                              <td className="num">{formatWon(l.price * l.qty)}</td>
+                              <td className="num">{l.price > 0 ? (((l.price - l.cost) / l.price) * 100).toFixed(1) : '0'}%</td>
+                              <td>{i===0 && <button className="btn-danger-sm" onClick={() => deleteOrder(o.id)}>삭제</button>}</td>
+                            </tr>
+                          )))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {tab === 'buys' && (
+              <>
+                <div className="card">
+                  <div className="card-title">사입 등록</div>
+                  <div className="form-grid">
+                    <div className="field"><label>날짜</label><input type="date" value={bDate} onChange={e => setBDate(e.target.value)} /></div>
+                    <div className="field" style={{gridColumn:'1/-1'}}>
+                      <label>상품 검색</label>
+                      <input
+                        value={bSearch}
+                        onChange={e => { setBSearch(e.target.value); setBProductId(''); setBVariantId(''); }}
+                        placeholder="거래처 / 상품명 / 사입명 / 색상 / 사이즈"
+                      />
+                    </div>
+                  </div>
+                  {bSearch.trim() && !bVariantId && (
+                    <div style={{maxHeight:200, overflowY:'auto', marginTop:8, border:'1px solid var(--border)', borderRadius:10}}>
+                      {products
+                        .flatMap(p => p.variants.map(v => ({ p, v })))
+                        .filter(({ p, v }) => {
+                          const hay = [p.supplier, p.name, p.supplierName || '', v.color, v.size, v.option, ...Object.values(p.malls || {})].join(' ').toLowerCase();
+                          return bSearch.trim().toLowerCase().split(/\s+/).every(t => hay.includes(t));
+                        })
+                        .slice(0, 30)
+                        .map(({ p, v }) => (
+                          <button
+                            key={p.id + '-' + v.id}
+                            type="button"
+                            style={{display:'block', width:'100%', textAlign:'left', padding:'10px 12px', borderBottom:'1px solid var(--border)', background:'var(--bg-card)'}}
+                            onClick={() => {
+                              setBProductId(p.id);
+                              setBVariantId(v.id);
+                              setBCost(String(v.cost || ''));
+                              setBSearch(p.name + ' ' + [v.color, v.size].filter(Boolean).join('/'));
+                            }}
+                          >
+                            <div style={{fontWeight:600, fontSize:13}}>{p.name} · {[v.color, v.size].filter(Boolean).join(' / ') || '기본'}</div>
+                            <div className="text-xs text-muted">{p.supplier}{p.supplierName ? ' · ' + p.supplierName : ''} · 원가 {formatWon(v.cost)}</div>
+                          </button>
+                        ))}
+                      {products.flatMap(p => p.variants).length > 0 && products.flatMap(p => p.variants.map(v => ({ p, v }))).filter(({ p, v }) => {
+                        const hay = [p.supplier, p.name, p.supplierName || '', v.color, v.size, v.option].join(' ').toLowerCase();
+                        return bSearch.trim().toLowerCase().split(/\s+/).every(t => hay.includes(t));
+                      }).length === 0 && (
+                        <div className="text-sm text-muted" style={{padding:12}}>검색 결과 없음</div>
+                      )}
+                    </div>
+                  )}
+                  {bVariantId && (
+                    <div className="mt-8" style={{padding:10, background:'var(--accent)', borderRadius:10, fontSize:13}}>
+                      선택: {products.find(p => p.id === bProductId)?.name} · {products.find(p => p.id === bProductId)?.variants.find(v => v.id === bVariantId) && [products.find(p => p.id === bProductId).variants.find(v => v.id === bVariantId).color, products.find(p => p.id === bProductId).variants.find(v => v.id === bVariantId).size].filter(Boolean).join(' / ')}
+                      <button type="button" className="btn-danger-sm" style={{marginLeft:8}} onClick={() => { setBProductId(''); setBVariantId(''); setBSearch(''); setBCost(''); }}>변경</button>
+                    </div>
+                  )}
+                  <div className="form-grid mt-8">
+                    <div className="field"><label>수량</label><input type="number" min="1" value={bQty} onChange={e => setBQty(e.target.value)} /></div>
+                    <div className="field"><label>사입단가</label><input type="number" value={bCost} onChange={e => setBCost(e.target.value)} /></div>
+                  </div>
+                  <div className="mt-12"><button className="btn btn-primary" onClick={addBuy}>사입 저장</button></div>
+                </div>
+                <div className="card">
+                  <div className="card-title">최근 사입</div>
+                  {buys.length === 0 ? <div className="empty"><p>사입 기록이 없습니다.</p></div> : (
+                    <div className="table-wrap">
+                      <table>
+                        <thead><tr><th>날짜</th><th>거래처/상품</th><th className="num">수량</th><th className="num">금액</th><th></th></tr></thead>
+                        <tbody>
+                          {buys.slice(0, 20).map(b => b.lines.map((l, i) => {
+                            const p = products.find(x => x.id === l.productId);
+                            return (
+                              <tr key={b.id + '-' + i}>
+                                <td>{b.date}</td>
+                                <td>{b.supplier} · {p?.name}</td>
+                                <td className="num">{l.qty}</td>
+                                <td className="num">{formatWon(l.amount)}</td>
+                                <td>{i===0 && <button className="btn-danger-sm" onClick={() => deleteBuy(b.id)}>삭제</button>}</td>
+                              </tr>
+                            );
+                          }))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {tab === 'expenses' && (
+              <>
+                {renderCalendar('expense')}
+                <div className="card">
+                  <div className="card-title">지출 등록</div>
+                  <div className="form-grid">
+                    <div className="field"><label>날짜</label><input type="date" value={eDate} onChange={e => setEDate(e.target.value)} /></div>
+                    <div className="field"><label>종류</label><select value={eType} onChange={e => setEType(e.target.value)}><option value="ad">광고</option><option value="ship">택배</option></select></div>
+                    <div className="field"><label>금액</label><input type="number" value={eAmount} onChange={e => setEAmount(e.target.value)} /></div>
+                    <div className="field"><label>메모</label><input value={eMemo} onChange={e => setEMemo(e.target.value)} /></div>
+                  </div>
+                  <div className="mt-12"><button className="btn btn-primary" onClick={addExpense}>저장</button></div>
+                </div>
+                <div className="card">
+                  <div className="card-title">지출 내역</div>
+                  {expenses.length === 0 ? <div className="empty"><p>지출 기록이 없습니다.</p></div> : (
+                    <div className="table-wrap">
+                      <table>
+                        <thead><tr><th>날짜</th><th>종류</th><th className="num">금액</th><th>메모</th><th></th></tr></thead>
+                        <tbody>
+                          {expenses.map(e => (
+                            <tr key={e.id}>
+                              <td>{e.date}</td>
+                              <td>{e.type === 'ad' ? '광고' : '택배'}</td>
+                              <td className="num">{formatWon(e.amount)}</td>
+                              <td>{e.memo || '-'}</td>
+                              <td><button className="btn-danger-sm" onClick={() => deleteExpense(e.id)}>삭제</button></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+
+            {tab === 'lists' && (
+              <>
+                <div className="flex" style={{gap:8, marginBottom:12}}>
+                  <button
+                    className={'btn btn-sm ' + (listSub === 'suppliers' ? 'btn-primary' : 'btn-ghost')}
+                    style={{width:'auto', flex:1}}
+                    onClick={() => setListSub('suppliers')}
+                  >거래처</button>
+                  <button
+                    className={'btn btn-sm ' + (listSub === 'items' ? 'btn-primary' : 'btn-ghost')}
+                    style={{width:'auto', flex:1}}
+                    onClick={() => setListSub('items')}
+                  >물건</button>
+                </div>
+                {listSub === 'suppliers' && (
+                  <>
+                    {renderSupplierList()}
+                    <p className="text-xs text-muted" style={{padding:'0 4px 12px'}}>상품을 등록하면 거래처가 자동으로 목록에 추가됩니다.</p>
+                  </>
+                )}
+                {listSub === 'items' && (
+                  <>
+                    {renderProductList()}
+                    {editingVariant && (
+                      <div className="card" style={{border:'2px solid var(--primary)'}}>
+                        <div className="card-title">색상 · 사이즈 · 가격 수정</div>
+                        <div className="form-grid">
+                          <div className="field"><label>색상</label><input value={editingVariant.color} onChange={e => setEditingVariant({...editingVariant, color: e.target.value})} /></div>
+                          <div className="field"><label>사이즈</label><input value={editingVariant.size} onChange={e => setEditingVariant({...editingVariant, size: e.target.value})} /></div>
+                          <div className="field"><label>옵션</label><input value={editingVariant.option} onChange={e => setEditingVariant({...editingVariant, option: e.target.value})} /></div>
+                          <div className="field"><label>원가</label><input type="number" value={editingVariant.cost} onChange={e => setEditingVariant({...editingVariant, cost: e.target.value})} /></div>
+                          <div className="field"><label>판매가</label><input type="number" value={editingVariant.price} onChange={e => setEditingVariant({...editingVariant, price: e.target.value})} /></div>
+                        </div>
+                        <div className="flex mt-12">
+                          <button className="btn btn-primary" style={{flex:1}} onClick={saveVariantEdit}>저장</button>
+                          <button className="btn btn-ghost" style={{flex:1}} onClick={() => setEditingVariant(null)}>취소</button>
+                        </div>
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+
+            {tab === 'dashboard' && (
+              <>
+                <div className="card">
+                  <div className="card-title">쇼핑몰 기본정보</div>
+                  <p className="text-xs text-muted mb-8">매출·상품 등록 시 여기서 등록한 쇼핑몰만 선택할 수 있습니다.</p>
+                  <div className="flex" style={{gap:8, marginBottom:12}}>
+                    <input value={newMallName} onChange={e => setNewMallName(e.target.value)} placeholder="예: 스마트스토어, 쿠팡, 자사몰" style={{flex:1, padding:'10px 12px', border:'1px solid var(--border)', borderRadius:10, background:'var(--bg-input)'}} />
+                    <button className="btn btn-primary btn-sm" style={{width:'auto'}} onClick={addMall}>추가</button>
+                  </div>
+                  {mallList.length === 0 ? (
+                    <p className="text-sm text-muted">등록된 쇼핑몰이 없습니다. 위에서 추가해주세요.</p>
+                  ) : (
+                    <div>
+                      {mallList.map(m => (
+                        <div key={m.id} className="flex-between" style={{padding:'10px 0', borderBottom:'1px solid var(--border)'}}>
+                          <span style={{fontWeight:500}}>{m.name}</span>
+                          <button className="btn btn-ghost btn-sm" onClick={() => deleteMall(m.id)}>삭제</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="summary-grid">
+                  <div className="summary-card"><div className="label">총 매출</div><div className="value">{formatWon(summary.sales)}</div></div>
+                  <div className="summary-card"><div className="label">판매원가</div><div className="value">{formatWon(summary.cost)}</div></div>
+                  <div className="summary-card"><div className="label">광고비</div><div className="value">{formatWon(summary.ad)}</div></div>
+                  <div className="summary-card"><div className="label">택배비</div><div className="value">{formatWon(summary.ship)}</div></div>
+                  <div className="summary-card profit"><div className="label">순수익</div><div className="value">{formatWon(summary.profit)}</div></div>
+                  <div className="summary-card"><div className="label">마진율</div><div className="value">{summary.margin.toFixed(1)}%</div></div>
+                </div>
+                {renderSalesChart()}
+                {renderMallSales()}
+                {renderCalendar('both')}
+                <div className="card">
+                  <div className="card-title">계정 · 백업</div>
+                  <p className="text-sm">로그인: {session.user.email}</p>
+                  <p className="text-xs text-muted mt-8">데이터가 Supabase에 저장되어 폰·PC에서 같은 계정으로 로그인하면 동기화됩니다.</p>
+                  <div className="flex mt-12" style={{flexWrap:'wrap'}}>
+                    <button className="btn btn-ghost btn-sm" onClick={loadAll}>새로고침</button>
+                    <button className="btn btn-ghost btn-sm" onClick={exportBackup}>JSON 백업</button>
+                  </div>
+                </div>
+              </>
+            )}
+          </main>
+
+          <nav className="tab-bar">
+            {TABS.map(t => (
+              <button key={t.id} className={`tab-btn ${tab === t.id ? 'active' : ''}`} onClick={() => setTab(t.id)}>
+                <span className="icon">{t.icon}</span>{t.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+      );
+    }
+
+    // ========== Root ==========
+    function App() {
+      const [session, setSession] = useState(null);
+      const [ready, setReady] = useState(false);
+
+      useEffect(() => {
+        supabase.auth.getSession().then(({ data }) => {
+          setSession(data.session);
+          setReady(true);
+        });
+        const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+          setSession(session);
+        });
+        return () => subscription.unsubscribe();
+      }, []);
+
+      async function handleLogout() {
+        await supabase.auth.signOut();
+        setSession(null);
+      }
+
+      if (!ready) return <div className="loading">로딩 중...</div>;
+      if (!session) return <AuthScreen onLogin={setSession} />;
+      return <MainApp session={session} onLogout={handleLogout} />;
+    }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+  </script>
+</body>
+</html>
