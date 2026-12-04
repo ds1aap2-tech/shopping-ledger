@@ -157,6 +157,10 @@
     }
     function formatWon(n) { return (n || 0).toLocaleString('ko-KR') + '원'; }
     const TRIAL_HOURS = 24;
+    const ADMIN_EMAILS = ['ds1aap2@naver.com']; // 구독 없이 이용 가능
+    function isAdmin(email) {
+      return ADMIN_EMAILS.indexOf((email || '').toLowerCase()) >= 0;
+    }
 
     function getTrialEnd(createdAt) {
       const t = new Date(createdAt).getTime() + TRIAL_HOURS * 60 * 60 * 1000;
@@ -1538,10 +1542,11 @@
       if (!ready || (session && !subChecked)) return <div className="loading">로딩 중...</div>;
       if (!session) return <AuthScreen onLogin={setSession} />;
       const trialOk = isTrialActive(session.user.created_at);
-      if (!subscribed && !trialOk) {
+      const admin = isAdmin(session.user.email);
+      if (!admin && !subscribed && !trialOk) {
         return <SubscribeScreen session={session} onLogout={handleLogout} subscribed={subscribed} />;
       }
-      return <MainApp session={session} onLogout={handleLogout} trialLabel={trialOk && !subscribed ? formatRemain(session.user.created_at) : null} />;
+      return <MainApp session={session} onLogout={handleLogout} trialLabel={!admin && trialOk && !subscribed ? formatRemain(session.user.created_at) : null} />;
     }
 
     ReactDOM.createRoot(document.getElementById('root')).render(<App />);
