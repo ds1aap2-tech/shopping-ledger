@@ -156,6 +156,54 @@
       return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
     }
     function formatWon(n) { return (n || 0).toLocaleString('ko-KR') + '원'; }
+    const TRIAL_HOURS = 24;
+
+    function getTrialEnd(createdAt) {
+      const t = new Date(createdAt).getTime() + TRIAL_HOURS * 60 * 60 * 1000;
+      return new Date(t);
+    }
+    function isTrialActive(createdAt) {
+      return Date.now() < getTrialEnd(createdAt).getTime();
+    }
+    function formatRemain(createdAt) {
+      const ms = getTrialEnd(createdAt).getTime() - Date.now();
+      if (ms <= 0) return '종료';
+      const h = Math.floor(ms / 3600000);
+      const m = Math.floor((ms % 3600000) / 60000);
+      return h + '시간 ' + m + '분 남음';
+    }
+
+
+    function SubscribeScreen({ session, onLogout, subscribed }) {
+      const created = session.user.created_at;
+      const trialLeft = isTrialActive(created);
+      return (
+        <div className="auth-wrap">
+          <div className="auth-card">
+            <h1>🛍️ 구독 안내</h1>
+            <p className="sub">무료 체험 1일이 종료되었습니다</p>
+            <div style={{background:'var(--accent)', borderRadius:12, padding:16, marginBottom:16, fontSize:14, lineHeight:1.6}}>
+              <div style={{fontWeight:700, fontSize:22, marginBottom:6}}>월 9,900원</div>
+              <div className="text-muted text-sm">재고 · 매출 · 사입 · 순수익 무제한</div>
+              <div className="text-muted text-sm">폰·PC 동기화 · 백업</div>
+            </div>
+            <p className="text-sm text-muted" style={{marginBottom:12}}>
+              결제 시스템은 준비 중입니다.<br />
+              구독·문의는 카카오톡 채널 <strong>라벨르미</strong> 또는<br />
+              이메일 <strong>ds1aap2@naver.com</strong> 으로 연락해 주세요.
+            </p>
+            <p className="text-xs text-muted" style={{marginBottom:16}}>
+              가입일: {new Date(created).toLocaleString('ko-KR')}<br />
+              체험 종료: {getTrialEnd(created).toLocaleString('ko-KR')}
+            </p>
+            <button className="btn btn-primary" type="button" onClick={() => window.open('https://shopping-ledger.vercel.app', '_blank')}>소개 페이지 보기</button>
+            <div className="auth-switch" style={{marginTop:16}}>
+              <button type="button" onClick={onLogout}>로그아웃</button>
+            </div>
+          </div>
+        </div>
+      );
+    }
 
     // ========== Auth Screen ==========
     function AuthScreen({ onLogin }) {
@@ -267,7 +315,7 @@
       );
     }
 
-    function MainApp({ session, onLogout }) {
+    function MainApp({ session, onLogout, trialLabel }) {
       const userId = session.user.id;
       const [tab, setTab] = useState('inventory');
       const [loading, setLoading] = useState(true);
@@ -1006,6 +1054,7 @@
               <button className="btn btn-ghost btn-sm" onClick={onLogout}>로그아웃</button>
             </div>
           </header>
+          {trialLabel && <div style={{background:'#fff3e0', color:'#e65100', textAlign:'center', padding:8, fontSize:13}}>무료 체험 중 · {trialLabel}</div>}
           {msg && <div style={{background:'#e8f5e9', color:'#2e7d32', textAlign:'center', padding:8, fontSize:13}}>{msg}</div>}
 
           <main className="main">
@@ -1446,6 +1495,8 @@
     function App() {
       const [session, setSession] = useState(null);
       const [ready, setReady] = useState(false);
+      const [subscribed, setSubscribed] = useState(false);
+      const [subChecked, setSubChecked] = useState(false);
 
       useEffect(() => {
         supabase.auth.getSession().then(({ data }) => {
@@ -1458,14 +1509,39 @@
         return () => subscription.unsubscribe();
       }, []);
 
+      useEffect(() => {
+        if (!session) { setSubChecked(true); setSubscribed(false); return; }
+        setSubChecked(false);
+        (async () => {
+          try {
+            const { data } = await supabase.from('profiles').select('subscribed, subscription_ends_at').eq('user_id', session.user.id).maybeSingle();
+            let ok = false;
+            if (data) {
+              if (data.subscribed) {
+                if (!data.subscription_ends_at || new Date(data.subscription_ends_at) > new Date()) ok = true;
+              }
+            }
+            setSubscribed(ok);
+          } catch (e) {
+            setSubscribed(false);
+          } finally {
+            setSubChecked(true);
+          }
+        })();
+      }, [session]);
+
       async function handleLogout() {
         await supabase.auth.signOut();
         setSession(null);
       }
 
-      if (!ready) return <div className="loading">로딩 중...</div>;
+      if (!ready || (session && !subChecked)) return <div className="loading">로딩 중...</div>;
       if (!session) return <AuthScreen onLogin={setSession} />;
-      return <MainApp session={session} onLogout={handleLogout} />;
+      const trialOk = isTrialActive(session.user.created_at);
+      if (!subscribed && !trialOk) {
+        return <SubscribeScreen session={session} onLogout={handleLogout} subscribed={subscribed} />;
+      }
+      return <MainApp session={session} onLogout={handleLogout} trialLabel={trialOk && !subscribed ? formatRemain(session.user.created_at) : null} />;
     }
 
     ReactDOM.createRoot(document.getElementById('root')).render(<App />);
